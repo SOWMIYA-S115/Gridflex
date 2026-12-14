@@ -1,7 +1,7 @@
 """Make SIMULATED hourly load data for the three microgrids.
 
 Run:  python make_load_data.py
-Out:  load_data.csv  (2025-01-01 to today, plus tomorrow with empty load)
+Out:  load_data.csv  (2025-01-01 to yesterday, plus 3 days with empty load)
 
 All numbers here are ASSUMPTIONS, not measurements.
 """
@@ -39,7 +39,7 @@ def holidays():
 
 def main():
     today = pd.Timestamp.now(tz="Asia/Kolkata").tz_localize(None).normalize()
-    tomorrow = today + pd.Timedelta(days=1)
+    end = today + pd.Timedelta(days=3)        # forecast today and the next 2 days
 
     # Always generate the same long period, so past values never change between runs
     t = pd.date_range(START, "2027-12-31 23:00", freq="h")
@@ -95,8 +95,8 @@ def main():
         df[name] = (x * PEAK_KW / np.quantile(x[ref], 0.999)).clip(0, PEAK_KW).round(2)
     df["total_kw"] = df[["mg1_kw", "mg2_kw", "mg3_kw"]].sum(axis=1).round(2)
 
-    df = df[df.time < tomorrow + pd.Timedelta(days=1)].copy()
-    df.loc[df.time >= tomorrow, ["mg1_kw", "mg2_kw", "mg3_kw", "total_kw"]] = np.nan
+    df = df[df.time < end].copy()
+    df.loc[df.time >= today, ["mg1_kw", "mg2_kw", "mg3_kw", "total_kw"]] = np.nan
     df.to_csv("load_data.csv", index=False, date_format="%Y-%m-%d %H:%M")
 
     hist = df.dropna()

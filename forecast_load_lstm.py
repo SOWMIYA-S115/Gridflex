@@ -1,10 +1,10 @@
 """Day-ahead load forecast with an LSTM (P10 / P50 / P90).
 
 Run:  python forecast_load_lstm.py      (after make_load_data.py)
-Out:  load_forecast_lstm.csv   tomorrow, hourly, same columns as load_forecast.csv
+Out:  load_forecast_lstm.csv   today + 2 days, hourly, same columns as load_forecast.csv
       load_accuracy_lstm.csv   test results
 
-The LSTM reads the past 7 days (ending 2 days before the target day),
+The LSTM reads the past 7 days (ending 3 days before the target day),
 then steps through the 24 hours of the target day.
 """
 import numpy as np
@@ -34,13 +34,13 @@ def build(df, col, scale):
     avg4 = sum(load.shift(168 * k) for k in range(1, 5)) / 4     # typical value for this hour
 
     past = np.column_stack([load.fillna(0), calendar]).reshape(n, 24, -1)
-    ahead = np.column_stack([calendar, lag_week, avg4, load.shift(48)]).reshape(n, 24, -1)
+    ahead = np.column_stack([calendar, lag_week, avg4, load.shift(72)]).reshape(n, 24, -1)
     # The network learns the difference from the 4-week average
     target = (load - avg4).values.reshape(n, 24)
     base = avg4.values.reshape(n, 24)
 
     first = 28                                   # need 4 weeks of history
-    enc = np.stack([past[d - 8:d - 1].reshape(168, -1) for d in range(first, n)])
+    enc = np.stack([past[d - 9:d - 2].reshape(168, -1) for d in range(first, n)])
     tens = lambda a: torch.tensor(np.asarray(a), dtype=torch.float32)
     return tens(enc), tens(ahead[first:]), tens(target[first:]), base[first:], first
 
@@ -125,7 +125,7 @@ def main():
                          "error_pct_of_mean_load": round(100 * err / t.y.mean(), 1),
                          "p10_p90_coverage_pct": round(100 * ((t.y >= t.c10) & (t.y <= t.c90)).mean(), 1)})
 
-        # Forecast tomorrow
+        # Forecast today and the next 2 days
         train, test = np.asarray(~future), np.asarray(future)
         p = (train_predict(enc, ahead, y, train, test) + base[test][:, :, None]) * scale
         w = widening(pd.concat(done))

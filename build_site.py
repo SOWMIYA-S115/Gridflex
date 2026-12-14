@@ -16,7 +16,7 @@ data = {}
 for name in NAMES:
     d = df[df.microgrid == name].sort_values("time")
     data[name] = {
-        "hours": [t[11:16] for t in d.time],
+        "times": d.time.tolist(),
         "p10": d.load_p10_kw.tolist(),
         "p50": d.load_p50_kw.tolist(),
         "p90": d.load_p90_kw.tolist(),
@@ -25,7 +25,6 @@ for name in NAMES:
         "coverage": float(acc.loc[name, "p10_p90_coverage_pct"]),
     }
 
-day = pd.to_datetime(df.time.iloc[0]).strftime("%A, %d %B %Y")
 updated = pd.Timestamp.now(tz="Asia/Kolkata").strftime("%d %b %Y, %H:%M IST")
 
 PAGE = """<!doctype html>
@@ -56,19 +55,19 @@ PAGE = """<!doctype html>
 <body>
 <main>
   <h1>GridFlex day-ahead load forecast</h1>
-  <p class="note">Forecast for <b>__DAY__</b>. Last updated __UPDATED__. Simulated load data.</p>
+  <p class="note">Next 24 hours: <b id="window"></b>. Last updated __UPDATED__. Simulated load data.</p>
   <div id="buttons"></div>
   <div class="cards">
     <div class="card">Peak load<b id="peak"></b></div>
     <div class="card">Peak time<b id="when"></b></div>
-    <div class="card">Energy for the day<b id="energy"></b></div>
+    <div class="card">Energy in 24 hours<b id="energy"></b></div>
     <div class="card">Average test error<b id="error"></b></div>
   </div>
   <div class="box"><div class="chart"><canvas id="chart"></canvas></div></div>
   <p class="note" id="explain"></p>
   <div class="box">
     <table>
-      <thead><tr><th>Hour (IST)</th><th>Low, P10 (kW)</th><th>Expected, P50 (kW)</th><th>High, P90 (kW)</th></tr></thead>
+      <thead><tr><th>Time (IST)</th><th>Low, P10 (kW)</th><th>Expected, P50 (kW)</th><th>High, P90 (kW)</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
@@ -80,12 +79,32 @@ const labels = {TOTAL: "Whole system", MG1: "MG1", MG2: "MG2", MG3: "MG3"};
 
 function set(id, text) { document.getElementById(id).textContent = text; }
 
+let current = "TOTAL";
+
+function label(t) {                               // "2026-12-14 17:00" -> "Mon 17:00"
+  const day = new Date(t.slice(0, 10) + "T00:00:00Z")
+    .toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+  return day + " " + t.slice(11);
+}
+
+function next24(all) {
+  // Current time in India, whatever the viewer's own time zone is
+  const now = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 13).replace("T", " ");
+  const start = all.times.findIndex(t => t.slice(0, 13) >= now);
+  if (start < 0) return null;
+  const cut = a => a.slice(start, start + 25);    // this hour to the same hour tomorrow
+  return { ...all, hours: cut(all.times).map(label), p10: cut(all.p10), p50: cut(all.p50), p90: cut(all.p90) };
+}
+
 function show(name) {
-  const d = DATA[name];
+  current = name;
+  const d = next24(DATA[name]);
+  if (!d) { set("window", "forecast is out of date"); return; }
+  set("window", d.hours[0] + " to " + d.hours[d.hours.length - 1]);
   const peak = Math.max(...d.p50);
   set("peak", peak.toFixed(1) + " kW");
   set("when", d.hours[d.p50.indexOf(peak)]);
-  set("energy", d.p50.reduce((a, b) => a + b, 0).toFixed(0) + " kWh");
+  set("energy", d.p50.slice(0, 24).reduce((a, b) => a + b, 0).toFixed(0) + " kWh");
   set("error", d.error.toFixed(2) + " kW (" + d.error_pct + "%)");
   set("explain", "In testing, the real value fell between P10 and P90 " + d.coverage + "% of the time.");
   document.getElementById("rows").innerHTML = d.hours.map((h, i) =>
@@ -114,12 +133,18 @@ for (const name of Object.keys(DATA)) {
   document.getElementById("buttons").appendChild(b);
 }
 show("TOTAL");
+
+// Move the window forward when the hour changes
+let hourNow = new Date().getHours();
+setInterval(() => {
+  if (new Date().getHours() !== hourNow) location.reload();
+}, 60000);
 </script>
 </body>
 </html>
 """
 
-html = (PAGE.replace("__DAY__", day).replace("__UPDATED__", updated)
+html = (PAGE.replace("__UPDATED__", updated)
             .replace("__DATA__", json.dumps(data)))
 os.makedirs("site", exist_ok=True)
 with open("site/index.html", "w", encoding="utf-8") as f:
