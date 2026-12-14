@@ -1,0 +1,44 @@
+name: Daily load forecast
+
+on:
+  schedule:
+    - cron: "30 12 * * *"      # 12:30 UTC = 6:00 pm IST, every day
+  workflow_dispatch:            # lets you run it by hand
+  push:
+    branches: [main]
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install packages
+        run: |
+          pip install pandas numpy
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Make load data
+        run: python make_load_data.py
+      - name: Forecast with the LSTM
+        run: python forecast_load_lstm.py
+      - name: Build the web page
+        run: python build_site.py
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  publish:
+    needs: forecast
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
