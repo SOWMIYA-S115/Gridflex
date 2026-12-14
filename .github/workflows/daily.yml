@@ -2,7 +2,7 @@ name: Daily load forecast
 
 on:
   schedule:
-    - cron: "30 12 * * *"      # 12:30 UTC = 6:00 pm IST, every day
+    - cron: "35 18 * * *"      # 18:35 UTC = 12:05 am IST, every day
   workflow_dispatch:            # lets you run it by hand
   push:
     branches: [main]
