@@ -1,6 +1,6 @@
 """Turn the forecast CSV files into a website: site/index.html
 
-Run:  python build_site.py      (after forecast_load_lstm.py)
+Run:  python build_site.py   (after forecast_load_lstm.py)
 
 The Validation tab is built from validation_results.json, which validate_lstm.py makes.
 That test is slow, so run it on your computer and commit the JSON file. If the file is
