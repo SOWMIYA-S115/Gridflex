@@ -22,7 +22,7 @@ jobs:
       - run: pip install -r requirements.txt
 
       - name: Generate forecast
-        run: python make_forecast.py
+        run: python forecast_load_lstm.py
         # env:
         #   API_KEY: ${{ secrets.API_KEY }}   # only if a source needs a key
 
