@@ -1,5 +1,5 @@
 microgrid,model_error_kw,error_pct_of_mean_load,p10_p90_coverage_pct
-MG1,1.84,7.2,80.7
-MG2,1.57,7.7,78.0
-MG3,1.88,8.4,79.3
+MG1,1.84,7.2,80.8
+MG2,1.55,7.6,78.2
+MG3,1.88,8.4,79.2
 TOTAL,3.38,4.9,79.5
